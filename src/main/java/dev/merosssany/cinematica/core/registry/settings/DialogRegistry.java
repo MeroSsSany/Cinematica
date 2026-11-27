@@ -1,14 +1,12 @@
 package dev.merosssany.cinematica.core.registry.settings;
 
 import dev.merosssany.cinematica.core.data.dialog.DialogSettings;
-import dev.merosssany.cinematica.core.registry.CinematicaRegistry;
+import dev.merosssany.cinematica.core.registry.CinematicaAssetRegistry;
 import dev.merosssany.cinematica.core.security.ObjectKey;
 
-import java.util.concurrent.ConcurrentHashMap;
-
-public class DialogRegistry extends CinematicaRegistry<String, DialogSettings> {
+public class DialogRegistry extends CinematicaAssetRegistry<DialogSettings> {
     public DialogRegistry(ObjectKey key) {
-        super(new ConcurrentHashMap<>(), key);
+        super(key);
     }
     
     public void register(DialogSettings resource) {

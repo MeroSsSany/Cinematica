@@ -11,6 +11,7 @@ import dev.merosssany.cinematica.core.data.ClientCameraMemory;
 import dev.merosssany.cinematica.core.data.rendering.TextureInfo;
 import dev.merosssany.cinematica.core.data.slideshow.SlideshowSettings;
 import dev.merosssany.cinematica.core.data.slideshow.SlideshowSlide;
+import dev.merosssany.cinematica.core.video.VideoReader;
 import dev.merosssany.cinematica.renderer.FadeState;
 import dev.merosssany.cinematica.renderer.OverflowData;
 import dev.merosssany.cinematica.renderer.Renderer;
@@ -60,6 +61,7 @@ public class SlideshowScreen extends Screen {
     private boolean textureLoadingAttempted = false; // Prevents spamming file I/O on failure
     private double timeUpdateFPS = 0;
     private int fps;
+    private VideoReader videoReader;
     
     public SlideshowScreen(SlideshowSettings settings) {
         this(settings, FileManager.getCinematicaFolder());
@@ -126,7 +128,30 @@ public class SlideshowScreen extends Screen {
         
         String locationName = "cinematica_slideshow_" + Cinematica.formalize(settings.name());
         
-        if (currentTexture == null && failed.isEmpty() && !textureLoadingAttempted) {
+        if (currentStage.assetPath().endsWith(".mp4")) {
+            if (videoReader == null && !textureLoadingAttempted) {
+                try {
+                    videoReader = VideoReader.create(getAsset(currentStage.assetPath(), root), false);
+                    videoReader.start();
+                } catch (IOException e) {
+                    textureLoadingAttempted = true;
+                    failed = e.getMessage();
+                    Cinematica.getLogger().error(failed, e);
+                }
+            } else if (videoReader != null) {
+                DynamicTexture tex = videoReader.update();
+                if (tex != null && tex.getPixels() != null) {
+                    ResourceLocation vidLoc = ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, locationName + "_video");
+                    if (currentTexture == null || currentTexture.texture() != tex) {
+                        if (currentTexture != null && currentTexture.texture() != null) {
+                            Minecraft.getInstance().getTextureManager().release(currentTexture.location());
+                        }
+                        Minecraft.getInstance().getTextureManager().register(vidLoc, tex);
+                        currentTexture = new TextureInfo(tex.getPixels().getWidth(), tex.getPixels().getHeight(), tex, vidLoc);
+                    }
+                }
+            }
+        } else if (currentTexture == null && failed.isEmpty() && !textureLoadingAttempted) {
             textureLoadingAttempted = true;
             try (InputStream stream = getAsset(currentStage.assetPath(), root)) {
                 currentTexture = loadTexture(stream, locationName, stage);
@@ -178,17 +203,19 @@ public class SlideshowScreen extends Screen {
             
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 501);
-            
-            graphics.drawString(font, "Time before switch: " + formatTime(timePassed), 0, 0, 0xFFFFFFFF);
-            graphics.drawString(font, "Total Stage Duration: " + formatTime(totalStageDuration), 0, font.lineHeight, 0xFFFFFFFF);
-            graphics.drawString(font, "Remaining Time to switch: " + formatTime(Math.max(0, remainingTime)), 0, font.lineHeight * 2, 0xFFFFFFFF);
-            graphics.drawString(font, "Time since created: " + formatTime(current - timeOnConstructor), 0, font.lineHeight * 3, 0xFFFFFFFF);
-            graphics.drawString(font, "Total Time: " + formatTime(current - timeOnFirstRender), 0, font.lineHeight * 4, 0xFFFFFFFF);
-            graphics.drawString(font, String.format("Fade progress: %.2f (%s)", fadeProgress, fadeState.name()), 0, font.lineHeight * 5, 0xFFFFFFFF);
-            graphics.drawString(font, "FPS: " + fps, 0, font.lineHeight * 6, 0xFFFFFFFF);
-            
+            debug(graphics, totalStageDuration, remainingTime, current);
             graphics.pose().popPose();
         }
+    }
+    
+    private void debug(GuiGraphics graphics, double totalStageDuration, double remainingTime, double current) {
+        graphics.drawString(font, "Time before switch: " + formatTime(timePassed), 0, 0, 0xFFFFFFFF);
+        graphics.drawString(font, "Total Stage Duration: " + formatTime(totalStageDuration), 0, font.lineHeight, 0xFFFFFFFF);
+        graphics.drawString(font, "Remaining Time to switch: " + formatTime(Math.max(0, remainingTime)), 0, font.lineHeight * 2, 0xFFFFFFFF);
+        graphics.drawString(font, "Time since created: " + formatTime(current - timeOnConstructor), 0, font.lineHeight * 3, 0xFFFFFFFF);
+        graphics.drawString(font, "Total Time: " + formatTime(current - timeOnFirstRender), 0, font.lineHeight * 4, 0xFFFFFFFF);
+        graphics.drawString(font, String.format("Fade progress: %.2f (%s)", fadeProgress, fadeState.name()), 0, font.lineHeight * 5, 0xFFFFFFFF);
+        graphics.drawString(font, "FPS: " + fps, 0, font.lineHeight * 6, 0xFFFFFFFF);
     }
     
     protected void stopSounds() {
@@ -380,12 +407,10 @@ public class SlideshowScreen extends Screen {
     }
     
     protected TextureInfo loadTexture(InputStream stream, String locationName, int stage) throws IOException {
-        // FIX #2: Wrap NativeImage in try-with-resources to prevent massive off-heap VRAM leak
         try (NativeImage image = NativeImage.read(stream)) {
             int radius = settings.slides()[stage].blurRadius();
             blurImage(radius, image);
             
-            // DynamicTexture copies pixel buffers into native bytes. Releasing the initial image is critical.
             DynamicTexture tex = new DynamicTexture(image);
             float imgW = image.getWidth();
             float imgH = image.getHeight();
@@ -447,10 +472,9 @@ public class SlideshowScreen extends Screen {
         
         float pivotX = this.width * currentStage.anchor().x;
         float pivotY = this.height * currentStage.anchor().y;
-        graphics.pose().translate(pivotX, pivotY, 0);
-        graphics.pose().translate(panX, panY, 0);
-        
         float finalScale = baseScale * currentZoom;
+        
+        graphics.pose().translate(pivotX + panX, pivotY + panY, 0);
         graphics.pose().scale(finalScale, finalScale, 1.0f);
         
         graphics.pose().translate(-imgW * currentStage.anchor().x, -imgH * currentStage.anchor().y, 0);

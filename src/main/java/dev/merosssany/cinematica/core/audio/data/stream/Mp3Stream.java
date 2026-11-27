@@ -7,7 +7,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.ShortBuffer;
 
-public class Mp3Stream implements AudioStream, AutoCloseable {
+public class Mp3Stream implements AudioStream {
     private int channels;
     private Bitstream bitstream;
     private final Decoder decoder;

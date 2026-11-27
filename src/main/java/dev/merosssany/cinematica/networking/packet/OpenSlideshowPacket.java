@@ -13,6 +13,7 @@ import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
+@Deprecated
 public record OpenSlideshowPacket(String settings) implements CustomPacketPayload {
     public static final CustomPacketPayload.Type<OpenSlideshowPacket> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, "open_slideshow"));

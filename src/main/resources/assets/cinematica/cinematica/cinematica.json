@@ -2,6 +2,7 @@
   "version": "1.0.0",
   "folders": {
     "slideshows": "scene",
-    "death_screens": "death"
+    "death_screens": "death",
+    "video_scene": "video"
   }
 }

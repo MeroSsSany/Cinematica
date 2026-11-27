@@ -7,10 +7,12 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import dev.merosssany.cinematica.core.Cinematica;
 import dev.merosssany.cinematica.core.data.death.DeathScreenSettings;
 import dev.merosssany.cinematica.core.data.slideshow.SlideshowSettings;
+import dev.merosssany.cinematica.core.data.video.VideoSceneSettings;
 import dev.merosssany.cinematica.core.registry.CinematicaRegistries;
 import dev.merosssany.cinematica.core.security.ObjectKey;
 import dev.merosssany.cinematica.data.SavedDamageTypes;
 import dev.merosssany.cinematica.networking.NetworkManager;
+import dev.merosssany.cinematica.networking.packet.OpenScenePacket;
 import dev.merosssany.cinematica.networking.packet.OpenSlideshowPacket;
 import dev.merosssany.cinematica.registry.ModAttachments;
 import dev.merosssany.cinematica.registry.command.cinematica.CameraPositionCommand;
@@ -18,6 +20,8 @@ import dev.merosssany.cinematica.registry.command.cinematica.MinecraftCommandHan
 import dev.merosssany.cinematica.registry.command.types.DamageArguments;
 import dev.merosssany.cinematica.registry.command.types.DeathScreenCommandType;
 import dev.merosssany.cinematica.registry.command.types.SlideshowCommandType;
+import dev.merosssany.cinematica.registry.command.types.VideoSceneCommandType;
+import dev.merosssany.cinematica.registry.openers.VideoScreenOpener;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
@@ -44,17 +48,22 @@ public class CinematicaCommands {
         dispatcher.register(
                 Commands.literal("cinematica")
                         .then(
-                                Commands.literal("open")
-                                        .requires(src -> src.hasPermission(2))
-                                        .then(
-                                                Commands.literal("slideshow").then(
-                                                        Commands.argument("name", new SlideshowCommandType())
-                                                                .executes(CinematicaCommands::openSelf)
-                                                                .then(
-                                                                        Commands.argument("players", EntityArgument.players()).executes(CinematicaCommands::open)
-                                                                )
+                                Commands.literal("open").then(
+                                        Commands.argument("players", EntityArgument.players()).executes(CinematicaCommands::open)
+                                                .requires(src -> src.hasPermission(2))
+                                                .then(
+                                                        Commands.literal("slideshow").then(
+                                                                Commands.argument("name", new SlideshowCommandType())
+                                                                        .executes(CinematicaCommands::openSelf)
+                                                        
+                                                        )
+                                                ).then(
+                                                        Commands.literal("video").then(
+                                                                Commands.argument("name", new VideoSceneCommandType())
+                                                                        .executes(CinematicaCommands::openVideo)
+                                                        )
                                                 )
-                                        )
+                                )
                         ).then(
                                 Commands.literal("attach")
                                         .requires(src -> src.hasPermission(2))
@@ -69,7 +78,7 @@ public class CinematicaCommands {
                                                                 Commands.argument("deathscreen", new DeathScreenCommandType())
                                                                         .executes(CinematicaCommands::attachDamage)
                                                         )
-                                                        
+                                                
                                                 )
                                         ).then(
                                                 Commands.literal("all").then(
@@ -104,12 +113,29 @@ public class CinematicaCommands {
         );
     }
     
+    private static int openVideo(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
+        VideoSceneSettings settings = context.getArgument("name", VideoSceneSettings.class);
+        Collection<ServerPlayer> players = EntityArgument.getPlayers(context, "players");
+        
+        for (ServerPlayer player : players) {
+            NetworkManager.sendToPlayer(player, new OpenScenePacket(VideoScreenOpener.NAME, settings));
+        }
+        context.getSource().sendSuccess(() ->
+                Component.literal("Successfully opened '")
+                        .append(Component.literal(settings.name()).withStyle(ChatFormatting.GRAY))
+                        .append("' video to "+players.size()+" players"),
+                true
+        );
+        
+        return players.size();
+    }
+    
     private static int attachEntity(CommandContext<CommandSourceStack> context) throws CommandSyntaxException {
         var entity = ResourceArgument.getEntityType(context, "entity");
         DeathScreenSettings settings = context.getArgument("deathscreen", DeathScreenSettings.class);
         SavedDamageTypes.addEntity(entity.getRegisteredName(), settings.name());
         SavedDamageTypes.update();
-        context.getSource().sendSuccess(() -> Component.literal("Every death caused by ").append(entity.value().getDescription()).append(" will play "+settings.name()), false);
+        context.getSource().sendSuccess(() -> Component.literal("Every death caused by ").append(entity.value().getDescription()).append(" will play " + settings.name()), false);
         
         return 1;
     }
@@ -121,7 +147,7 @@ public class CinematicaCommands {
             String damageType = damage.location().toString();
             SavedDamageTypes.add(damageType, deathScreenId.name());
             SavedDamageTypes.update();
-            context.getSource().sendSuccess(() -> Component.literal("Every death caused by "+damageType+" will play "+deathScreenId.name()), false);
+            context.getSource().sendSuccess(() -> Component.literal("Every death caused by " + damageType + " will play " + deathScreenId.name()), false);
             
         } catch (Exception e) {
             context.getSource().sendFailure(Component.literal(e.getMessage()));
@@ -129,10 +155,10 @@ public class CinematicaCommands {
         }
         return 1;
     }
-
+    
     private static int debug(CommandContext<CommandSourceStack> context) {
         Cinematica.debug = !Cinematica.debug;
-        context.getSource().sendSuccess(() -> Component.literal("Cinematica debugging has been " + (Cinematica.debug ? "enabled" : "disabled")), false);
+        context.getSource().sendSuccess(() -> Component.literal("Cinematica debugging has been " + (Cinematica.debug? "enabled" : "disabled")), false);
         return Command.SINGLE_SUCCESS;
     }
     
@@ -188,7 +214,7 @@ public class CinematicaCommands {
         }
         
         final int finalSuccess = success;
-        context.getSource().sendSuccess(() -> Component.literal("Successfully set " + finalSuccess + " entit" + ((finalSuccess > 1) ? "ies" : "y") + " to show " + settings.name()), false);
+        context.getSource().sendSuccess(() -> Component.literal("Successfully set " + finalSuccess + " entit" + ((finalSuccess > 1)? "ies" : "y") + " to show " + settings.name()), false);
         
         return Command.SINGLE_SUCCESS;
     }

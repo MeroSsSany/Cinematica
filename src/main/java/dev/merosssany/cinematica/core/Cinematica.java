@@ -6,6 +6,7 @@ import dev.merosssany.cinematica.core.data.RGBA;
 import dev.merosssany.cinematica.core.data.handler.*;
 import dev.merosssany.cinematica.core.data.loader.CinematicaProjectLoader;
 import dev.merosssany.cinematica.core.data.loader.assets.*;
+import dev.merosssany.cinematica.core.registry.scenes.CinematicaSceneRendererRegistry;
 import dev.merosssany.cinematica.core.security.ObjectKey;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.resources.sounds.Sound;
@@ -31,6 +32,7 @@ public final class Cinematica {
     private static final Logger logger = LogUtils.getLogger();
     public static boolean debug;
     private static ObjectKey key;
+    private static CinematicaSceneRendererRegistry sceneRegistry;
     
     public static void init(ObjectKey key) {
         if (Cinematica.key != null) return;
@@ -40,12 +42,15 @@ public final class Cinematica {
         CreditsLoader credits = new CreditsLoader(key);
         DialogLoader dialog = new DialogLoader(key);
         CutsceneLoader cutscene = new CutsceneLoader(key);
+        VideoSceneLoader videoScene = new VideoSceneLoader(key);
+        sceneRegistry = new CinematicaSceneRendererRegistry(key);
         
         CinematicaProjectLoader.register("slideshows", slideshow);
         CinematicaProjectLoader.register("death_screens", deathScreen);
         CinematicaProjectLoader.register("credits", credits);
         CinematicaProjectLoader.register("dialogs", dialog);
         CinematicaProjectLoader.register("cutscene", cutscene);
+        CinematicaProjectLoader.register("video_scene", videoScene);
     }
     
     public static InputStream getRawAudioStream(String soundId) throws Exception {
@@ -73,8 +78,6 @@ public final class Cinematica {
         boolean isResource = root == null || path.contains(":");
         
         if (isResource) {
-            
-            // Safe conversion step: handle cases where a colon may be missing for raw pack items
             ResourceLocation location = path.contains(":") ? ResourceLocation.parse(path) : ResourceLocation.fromNamespaceAndPath(MODID, path);
             Optional<Resource> optional = Minecraft.getInstance().getResourceManager().getResource(location);
             
@@ -102,6 +105,10 @@ public final class Cinematica {
                 .registerTypeAdapter(File.class, new FileAdapter())
                 .registerTypeAdapter(Vector3i.class, new Vector3iAdapter())
                 .setPrettyPrinting();
+    }
+    
+    public static CinematicaSceneRendererRegistry getSceneRegistry() {
+        return sceneRegistry;
     }
     
     public static Logger getLogger() {

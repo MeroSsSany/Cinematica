@@ -17,10 +17,12 @@ public class AudioPlayer {
     private SourceDataLine line;
     private AudioStream currentStream;
     private File nextFile;
-    private boolean shouldLoop;
+    private ShortBuffer shortBuf;
     
+    private boolean shouldLoop;
     private boolean streaming = false;
     private boolean fading = false;
+    private boolean paused = false;
     
     private float fadeTimeElapsed;
     private float fadeDurationSeconds;
@@ -29,7 +31,31 @@ public class AudioPlayer {
     
     private static int samplesToRead = 4096;
     private byte[] byteBuffer;
-    private ShortBuffer shortBuf;
+    private int sampleRate;
+    private int channels;
+    private int writtenFrames;
+    
+    public synchronized void pause() {
+        if (paused) return;
+        paused = true;
+        if (line != null && line.isRunning()) {
+            line.stop();
+        }
+        logger.debug("Audio playback paused");
+    }
+    
+    public synchronized void resume() {
+        if (!paused) return;
+        paused = false;
+        if (line != null && streaming) {
+            line.start();
+        }
+        logger.debug("Audio playback resumed");
+    }
+    
+    public synchronized boolean isPaused() {
+        return paused;
+    }
     
     public void startStream(File path) throws Exception {
         stop();
@@ -53,7 +79,7 @@ public class AudioPlayer {
         // Just prepare the buffers, don't open the line yet!
         int channels = currentStream.getChannels();
         shortBuf = MemoryUtil.memAllocShort(samplesToRead * channels);
-        byteBuffer = new byte[samplesToRead * channels * 2];
+        byteBuffer = new byte[samplesToRead * channels * Short.BYTES];
         
         streaming = true;
         logger.info("Stream prepared from an existing stream");
@@ -64,7 +90,7 @@ public class AudioPlayer {
     }
     
     public void updateStreaming() {
-        if (!streaming || currentStream == null) return;
+        if (!streaming || currentStream == null || paused) return;
         
         shortBuf.clear();
         int samplesPerChannel = currentStream.readSamples(shortBuf);
@@ -96,6 +122,8 @@ public class AudioPlayer {
                 
                 // The thread will wait here until the audio hardware is ready.
                 line.write(byteBuffer, 0, bytesToWrite);
+                int frameSize = channels * Short.BYTES;
+                writtenFrames += bytesToWrite / frameSize;
             }
         }
         
@@ -124,6 +152,8 @@ public class AudioPlayer {
     private void reopenLine(int rate, int channels) {
         try {
             if (line != null) { line.stop(); line.close(); }
+            sampleRate = rate;
+            this.channels = channels;
             
             AudioFormat format = new AudioFormat((float)rate, 16, channels, true, false);
             DataLine.Info info = new DataLine.Info(SourceDataLine.class, format);
@@ -135,6 +165,17 @@ public class AudioPlayer {
         } catch (Exception e) {
             logger.error("Failed to open Java Sound line", e);
         }
+    }
+    
+    public synchronized double getPlaybackTimeSeconds() {
+        if (!streaming || line == null || sampleRate <= 0) {
+            return 0.0;
+        }
+        int frameSize = Math.max(1, channels * Short.BYTES);
+        int unsentBytes = Math.max(0, line.getBufferSize() - line.available());
+        long queuedFrames = unsentBytes / frameSize;
+        long playedFrames = Math.max(0L, writtenFrames - queuedFrames);
+        return playedFrames / (double) sampleRate;
     }
     
     public void setVolume(float volume) {

@@ -1,6 +1,7 @@
 package dev.merosssany.cinematica.networking;
 
 import dev.merosssany.cinematica.core.Cinematica;
+import dev.merosssany.cinematica.networking.packet.OpenScenePacket;
 import dev.merosssany.cinematica.networking.packet.OpenSlideshowPacket;
 import dev.merosssany.cinematica.networking.packet.SyncDeathContextPacket;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -28,6 +29,12 @@ public class NetworkManager {
                 SyncDeathContextPacket.TYPE,
                 SyncDeathContextPacket.STREAM_CODEC,
                 SyncDeathContextPacket::handle
+        );
+        
+        registrar.playToClient(
+                OpenScenePacket.TYPE,
+                OpenScenePacket.CODEC,
+                OpenScenePacket::handle
         );
     }
     

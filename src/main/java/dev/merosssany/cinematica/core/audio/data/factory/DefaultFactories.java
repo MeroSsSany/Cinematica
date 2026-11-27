@@ -1,11 +1,9 @@
 package dev.merosssany.cinematica.core.audio.data.factory;
 
 import dev.merosssany.cinematica.core.audio.data.AudioReader;
-import dev.merosssany.cinematica.core.audio.data.stream.AudioStream;
-import dev.merosssany.cinematica.core.audio.data.stream.Mp3Stream;
-import dev.merosssany.cinematica.core.audio.data.stream.OggStream;
-import dev.merosssany.cinematica.core.audio.data.stream.WavStream;
+import dev.merosssany.cinematica.core.audio.data.stream.*;
 
+import java.io.FileInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 
@@ -15,6 +13,7 @@ public class DefaultFactories {
         AudioReader.registerFactory("ogg", "4F676753", new OggStreamFactory());
         AudioReader.registerFactory("oga", "4F676753", new OggStreamFactory());
         AudioReader.registerFactory("wav", "52494646", new WavStreamFactory());
+        AudioReader.registerFactory("mp4", "66747970", new Mp4StreamFactory());
     }
     
     public static class WavStreamFactory implements AudioStreamFactory {
@@ -53,6 +52,23 @@ public class DefaultFactories {
         @Override
         public AudioStream create(InputStream inputStream) throws IOException {
             return new Mp3Stream(inputStream);
+        }
+    }
+    
+    public static class Mp4StreamFactory implements AudioStreamFactory {
+        @Override
+        public AudioStream create(String file) throws Exception {
+            return new Mp4Stream(new FileInputStream(file));
+        }
+        
+        @Override
+        public AudioStream create(InputStream inputStream) throws Exception {
+            return new Mp4Stream(inputStream);
+        }
+        
+        @Override
+        public boolean isVideo() {
+            return true;
         }
     }
 }

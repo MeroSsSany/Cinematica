@@ -2,7 +2,7 @@ package dev.merosssany.cinematica.core.audio.data.stream;
 
 import java.nio.ShortBuffer;
 
-public interface AudioStream {
+public interface AudioStream extends AutoCloseable {
     int getChannels();
     int getSampleRate();
     int readSamples(ShortBuffer targetBuffer);

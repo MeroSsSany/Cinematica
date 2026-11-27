@@ -1,14 +1,12 @@
 package dev.merosssany.cinematica.core.registry.settings;
 
 import dev.merosssany.cinematica.core.data.cutscene.CutsceneSettings;
-import dev.merosssany.cinematica.core.registry.CinematicaRegistry;
+import dev.merosssany.cinematica.core.registry.CinematicaAssetRegistry;
 import dev.merosssany.cinematica.core.security.ObjectKey;
 
-import java.util.concurrent.ConcurrentHashMap;
-
-public class CutsceneRegistry extends CinematicaRegistry<String, CutsceneSettings> {
+public class CutsceneRegistry extends CinematicaAssetRegistry<CutsceneSettings> {
     public CutsceneRegistry(ObjectKey key) {
-        super(new ConcurrentHashMap<>(), key);
+        super(key);
     }
     
     public void register(CutsceneSettings settings) {

@@ -39,7 +39,7 @@ public class ScrollingTextScreen extends Screen {
     private boolean renderFinal;
     private boolean scrollFinished = false;
     
-    public ScrollingTextScreen(CreditsSettings settings) throws IOException {
+    public ScrollingTextScreen(CreditsSettings settings) {
         this(
                 settings.wave(),
                 settings.speed(),
@@ -61,7 +61,7 @@ public class ScrollingTextScreen extends Screen {
             String finalMessage,
             float scale,
             float fadeSpeed
-    ) throws IOException {
+    ) {
         super(Component.literal("Cinematica Scrolling Text"));
         
         this.scrollSpeed = speed;
@@ -70,25 +70,31 @@ public class ScrollingTextScreen extends Screen {
         this.scale = scale;
         this.fadeSpeed = fadeSpeed;
         
-        if (logo == null || logo.isEmpty()) {
-            texture = TextureInfo.fromResourceLocation(ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, "textures/gui/backgrounds/main_bg.png"));
-        } else {
-            texture = CinematicaImageReader.read(logo, "cinematica_scrolling_text_logo");
-        }
-        
-        this.lines = text.split("\n");
-        lastFrame = GLFW.glfwGetTime();
-        scrollFactor = -height;
-        
-        audioThread = new AudioThread(new AudioPlayer(), () -> audioThread.shutdown());
-        
-        if (music != null && !music.isEmpty()) {
-            File file = new File(music);
+        try {
+            if (logo == null || logo.isEmpty()) {
+                texture = TextureInfo.fromResourceLocation(ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, "textures/gui/backgrounds/main_bg.png"));
+            } else {
+                texture = CinematicaImageReader.read(logo, "cinematica_scrolling_text_logo");
+            }
             
-            if (file.exists()) audioThread.startStream(file);
-            else audioThread.startStream(ResourceLocationReader.resourceLocationToStream(ResourceLocation.parse(music)));
-        
-            audioThread.start();
+            this.lines = text.split("\n");
+            lastFrame = GLFW.glfwGetTime();
+            scrollFactor = -height;
+            
+            audioThread = new AudioThread(new AudioPlayer(), () -> audioThread.shutdown());
+            
+            if (music != null && !music.isEmpty()) {
+                File file = new File(music);
+                
+                if (file.exists()) audioThread.startStream(file);
+                else
+                    audioThread.startStream(ResourceLocationReader.resourceLocationToStream(ResourceLocation.parse(music)));
+                
+                audioThread.start();
+            }
+            
+        } catch (IOException e) {
+            Cinematica.getLogger().error("Failed to load logo", e);
         }
         
         init = true;
@@ -144,7 +150,7 @@ public class ScrollingTextScreen extends Screen {
             int pY = textStartY + (i * lineHeight);
             
             float actualY = (float) (scrollFactor + textStartY + (i * lineHeight));
-
+            
             if (actualY >= -lineHeight && actualY <= height) {
                 graphics.pose().pushPose();
                 graphics.pose().translate(0, (float) Math.floor(wave), 0); // Apply sub-pixel vertical wave
@@ -177,7 +183,7 @@ public class ScrollingTextScreen extends Screen {
             int textColor = (alphaBits << 24) | 0xFFFFFF; // ARGB: Alpha + White
             
             float finalScale = 2.5f;
-            int finalY = (this.height / 2) - (int)((font.lineHeight * finalScale) / 2);
+            int finalY = (this.height / 2) - (int) ((font.lineHeight * finalScale) / 2);
             
             drawScaledString(this.font, graphics, finalMessage, this.width / 2, finalY, finalScale, textColor, true);
             
@@ -194,7 +200,7 @@ public class ScrollingTextScreen extends Screen {
             
             if (fadeProgress > 1.0f) fadeProgress = 1.0f;
             
-            float visualAlpha = (fadeState == FadeState.FADE_FROM_BLACK) ? 1.0f - fadeProgress : fadeProgress;
+            float visualAlpha = (fadeState == FadeState.FADE_FROM_BLACK)? 1.0f - fadeProgress : fadeProgress;
             int alphaBits = (int) (visualAlpha * 255.0f);
             int color = (alphaBits << 24) & 0xFF000000; // Black with dynamic alpha
             
@@ -231,7 +237,7 @@ public class ScrollingTextScreen extends Screen {
         if (killed) return;
         DynamicTexture texture = this.texture.texture();
         if (texture != null) texture.close();
-        audioThread.addTask(()-> {
+        audioThread.addTask(() -> {
             audioThread.getPlayer().startFadeOut(fadeSpeed);
             audioThread.requestExitAfterPlayback();
         });

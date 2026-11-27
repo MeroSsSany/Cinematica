@@ -17,6 +17,8 @@ public class AudioThread extends Thread {
     private final ConcurrentLinkedQueue<Runnable> tasks = new ConcurrentLinkedQueue<>();
     private final AtomicBoolean end = new AtomicBoolean();
     private final AtomicBoolean exitWhenDone = new AtomicBoolean();
+    private final AtomicBoolean ready = new AtomicBoolean();
+    private final AtomicBoolean paused = new AtomicBoolean();
     private final Runnable endCallback;
     
     private double lastTime;
@@ -64,6 +66,8 @@ public class AudioThread extends Thread {
                     if (exitWhenDone.get()) break;
                 }
                 
+                if (!ready.get()) ready.set(true);
+                
                 try {
                     // Waking up frequently is safe since updateStreaming chunks are small (1024 samples)
                     Thread.sleep(10);
@@ -108,6 +112,22 @@ public class AudioThread extends Thread {
         tasks.add(runnable);
     }
     
+    public boolean isReady() {
+        return ready.get();
+    }
+    
     public AudioPlayer getPlayer() { return player; }
     public void requestExitAfterPlayback() { exitWhenDone.set(true); }
+    
+    public boolean isPaused() {
+        return player.isPaused();
+    }
+    
+    public void pause() {
+        player.pause();
+    }
+    
+    public void unpause() {
+        player.resume();
+    }
 }

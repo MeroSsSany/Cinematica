@@ -65,13 +65,53 @@ repositories {
     // NeoForge's explicit library channels are managed automatically by the plugin
 }
 
-dependencies {
-    // 1. Compile and run against JLayer
-    implementation 'javazoom:jlayer:1.0.1'
+def javacvVersion = "1.5.14"
+def javafxVersion = "21.0.5" // or matching Java 21 OpenJFX version
+def osClassifier = "linux"    // use "linux", "win", or "mac" (or "mac-aarch64")
 
-    // 2. Instruct NeoForge to bundle it in your mod JAR
-    jarJar(group: 'javazoom', name: 'jlayer', version: '1.0.1')
+dependencies {
+    implementation 'javazoom:jlayer:1.0.1'
+    jarJar('javazoom:jlayer:1.0.1')
+
+    implementation "org.bytedeco:javacv:${javacvVersion}"
+    implementation "org.bytedeco:javacpp:${javacvVersion}"
+    implementation "org.bytedeco:ffmpeg:${javacvVersion}"
+    implementation "org.bytedeco:opencv:${javacvVersion}"
+
+    for (mod in ["javafx-base", "javafx-graphics", "javafx-controls", "javafx-media"]) {
+        runtimeOnly "org.openjfx:${mod}:${javafxVersion}:${osClassifier}"
+        additionalRuntimeClasspath "org.openjfx:${mod}:${javafxVersion}:${osClassifier}"
+    }
+
+    // Required on NeoForge 1.21.1 for non-Minecraft libs in dev runs
+    additionalRuntimeClasspath "org.bytedeco:javacv:${javacvVersion}"
+    additionalRuntimeClasspath "org.bytedeco:javacpp:${javacvVersion}"
+    additionalRuntimeClasspath "org.bytedeco:ffmpeg:${javacvVersion}"
+    additionalRuntimeClasspath "org.bytedeco:opencv:${javacvVersion}"
+
+    implementation "org.bytedeco:openblas:0.3.34-1.5.14"
+    runtimeOnly "org.bytedeco:openblas:0.3.34-1.5.14:linux-x86_64"
+    additionalRuntimeClasspath "org.bytedeco:openblas:0.3.34-1.5.14"
+    additionalRuntimeClasspath "org.bytedeco:openblas:0.3.34-1.5.14:linux-x86_64"
+
+    runtimeOnly "org.bytedeco:javacpp:${javacvVersion}:linux-x86_64"
+    runtimeOnly "org.bytedeco:ffmpeg:${javacvVersion}:linux-x86_64"
+    runtimeOnly "org.bytedeco:opencv:${javacvVersion}:linux-x86_64"
+    additionalRuntimeClasspath "org.bytedeco:javacpp:${javacvVersion}:linux-x86_64"
+    additionalRuntimeClasspath "org.bytedeco:ffmpeg:${javacvVersion}:linux-x86_64"
+    additionalRuntimeClasspath "org.bytedeco:opencv:${javacvVersion}:linux-x86_64"
 }
+
+//dependencies {
+//    implementation 'javazoom:jlayer:1.0.1'
+//    implementation("org.bytedeco:javacv:1.5.14")
+//    implementation 'org.bytedeco:javacpp:1.5.14'
+//    implementation 'org.bytedeco:ffmpeg:1.5.14'
+//    implementation 'org.bytedeco:ffmpeg-platform:1.5.14'
+//
+//    jarJar(group: 'javazoom', name: 'jlayer', version: '1.0.1')
+//    jarJar(group: 'org.bytedeco', name: "javacv", version: '1.5.14')
+//}
 
 tasks.named('processResources', ProcessResources) {
     var replaceProperties = [

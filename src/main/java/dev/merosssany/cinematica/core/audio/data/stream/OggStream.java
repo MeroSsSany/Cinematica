@@ -11,7 +11,7 @@ import java.io.InputStream;
 import java.nio.IntBuffer;
 import java.nio.ShortBuffer;
 
-public class OggStream implements AutoCloseable, AudioStream {
+public class OggStream implements AudioStream {
     private final long decoder;
     private final int channels;
     private final int sampleRate;

@@ -1,5 +1,7 @@
 package dev.merosssany.cinematica.core.audio.data.stream;
 
+import dev.merosssany.cinematica.core.Cinematica;
+
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
@@ -11,7 +13,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.ShortBuffer;
 
-public class WavStream implements AudioStream, AutoCloseable {
+public class WavStream implements AudioStream {
     private final byte[] scratchBuffer;
     private AudioInputStream stream;
     private final int channels;
@@ -95,7 +97,7 @@ public class WavStream implements AudioStream, AutoCloseable {
             else stream = AudioSystem.getAudioInputStream(file);
             
         } catch (IOException | UnsupportedAudioFileException e) {
-            e.printStackTrace();
+            Cinematica.getLogger().error(e.getMessage(), e);
         }
     }
 }
