@@ -161,18 +161,25 @@ public class Renderer {
         temp.close();
     }
     
-    public static @NotNull TextureInfo registerTexture(String name, NativeImage image) {
+    public static @NotNull TextureInfo registerTexture(ResourceLocation location, NativeImage image) {
         DynamicTexture tex = new DynamicTexture(image);
         float imgW = image.getWidth();
         float imgH = image.getHeight();
         
-        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, name);
         Minecraft.getInstance().getTextureManager().register(location, tex);
         return new TextureInfo(imgW, imgH, tex, location);
     }
     
+    public static @NotNull TextureInfo registerTexture(String name, NativeImage image) {
+        return registerTexture(ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, name), image);
+    }
+    
     public static @NotNull TextureInfo registerTexture(String name, InputStream image) throws IOException {
         return registerTexture(name, NativeImage.read(image));
+    }
+    
+    public static @NotNull TextureInfo registerTexture(ResourceLocation location, InputStream image) throws IOException {
+        return registerTexture(location, NativeImage.read(image));
     }
     
     public static String formatTime(double timeInSeconds) {

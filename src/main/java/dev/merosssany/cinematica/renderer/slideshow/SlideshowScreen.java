@@ -107,12 +107,11 @@ public class SlideshowScreen extends Screen {
     @Override
     public void render(@NotNull GuiGraphics graphics, int mx, int my, float pTick) {
         stopSounds();
+        double current = glfwGetTime();
         shouldRender = !ClientCameraMemory.render;
-        if (timeOnFirstRender == 0) timeOnFirstRender = glfwGetTime();
-        
+        if (timeOnFirstRender == 0) timeOnFirstRender = current;
         if (shouldRender) graphics.fill(0, 0, this.width, this.height, 0xFF000000);
         
-        double current = glfwGetTime();
         double delta = current - lastTime;
         lastTime = current;
         timePassed += delta;
@@ -179,7 +178,12 @@ public class SlideshowScreen extends Screen {
         }
         
         renderVignette(graphics, currentStage);
-        updateFade(graphics, delta);
+        
+        FadeFunction function = getFadeFunction();
+        if (timeOnFirstRender == current) {
+            fadeState = function.startingPoint();
+        }
+        updateFade(graphics, delta, function);
         
         if (failed != null && !failed.isEmpty()) {
             renderFailed(graphics, mx, my, failed);
@@ -197,21 +201,25 @@ public class SlideshowScreen extends Screen {
         }
     }
     
-    private void updateFade(GuiGraphics graphics, double delta) {
+    private void updateFade(GuiGraphics graphics, double delta, FadeFunction fadeFunction) {
         if (fadeState != FadeState.NONE) {
             fadeProgress += (float) (fadeSpeed * delta);
             if (fadeProgress > 1.0f) fadeProgress = 1.0f;
             
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 500);
-            var registry = Cinematica.getFadeFunctionRegistry();
-            FadeFunction fadeFunction = registry.getOrDefault(settings.slides()[stage].fadeFunction(), DEFAULT_FADE);
-            graphics.pose().popPose();
             
             if (fadeFunction.updateFade(graphics, delta, fadeProgress, this.width, this.height, fadeState, stage, settings, font, cache)) {
                 advance();
             }
+            
+            graphics.pose().popPose();
         }
+    }
+    
+    private FadeFunction getFadeFunction() {
+        var registry = Cinematica.getFadeFunctionRegistry();
+        return registry.getOrDefault(settings.slides()[stage].fadeFunction(), DEFAULT_FADE);
     }
     
     private void debug(GuiGraphics graphics, double totalStageDuration, double remainingTime, double current) {

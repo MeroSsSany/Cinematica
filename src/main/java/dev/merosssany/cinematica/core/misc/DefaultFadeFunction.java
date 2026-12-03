@@ -121,6 +121,11 @@ public class DefaultFadeFunction {
             
             return progress >= 1;
         }
+        
+        @Override
+        public FadeState startingPoint() {
+            return FadeState.AFTER;
+        }
     }
     
     public static class Cut implements FadeFunction {

@@ -9,4 +9,8 @@ import net.minecraft.client.gui.GuiGraphics;
 public interface FadeFunction {
     boolean updateFade(GuiGraphics graphics, double delta, float progress, int width, int height, FadeState state,
                        int currentStage, SlideshowSettings settings, Font font, OverflowData data);
+    
+    default FadeState startingPoint() {
+        return FadeState.BEFORE;
+    }
 }
