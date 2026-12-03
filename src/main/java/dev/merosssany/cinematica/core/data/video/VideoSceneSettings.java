@@ -4,5 +4,6 @@ import dev.merosssany.cinematica.core.data.CinematicaAsset;
 
 public record VideoSceneSettings(
         String assetPath,
+        String backgroundImage,
         String name
 ) implements CinematicaAsset {}
