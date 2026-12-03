@@ -1,5 +1,6 @@
 package dev.merosssany.cinematica.core.registry;
 
+import dev.merosssany.cinematica.core.misc.FadeFunction;
 import dev.merosssany.cinematica.core.security.ObjectKey;
 
 import java.util.Collection;
@@ -49,5 +50,9 @@ public class CinematicaRegistry<KEY, VALUE> {
     
     public Collection<Map.Entry<KEY,VALUE>> getEntries() {
         return entries.entrySet();
+    }
+    
+    public VALUE getOrDefault(KEY key, VALUE alt) {
+        return entries.getOrDefault(key, alt);
     }
 }

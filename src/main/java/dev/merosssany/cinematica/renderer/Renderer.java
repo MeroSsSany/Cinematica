@@ -3,14 +3,22 @@ package dev.merosssany.cinematica.renderer;
 import com.mojang.blaze3d.platform.GlStateManager;
 import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
+import dev.merosssany.cinematica.core.Cinematica;
 import dev.merosssany.cinematica.core.data.RGBA;
+import dev.merosssany.cinematica.core.data.rendering.TextureInfo;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.FastColor;
 import net.minecraft.util.FormattedCharSequence;
+import org.jetbrains.annotations.NotNull;
 
+import javax.imageio.ImageIO;
+import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -151,6 +159,20 @@ public class Renderer {
         }
         
         temp.close();
+    }
+    
+    public static @NotNull TextureInfo registerTexture(String name, NativeImage image) {
+        DynamicTexture tex = new DynamicTexture(image);
+        float imgW = image.getWidth();
+        float imgH = image.getHeight();
+        
+        ResourceLocation location = ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, name);
+        Minecraft.getInstance().getTextureManager().register(location, tex);
+        return new TextureInfo(imgW, imgH, tex, location);
+    }
+    
+    public static @NotNull TextureInfo registerTexture(String name, InputStream image) throws IOException {
+        return registerTexture(name, NativeImage.read(image));
     }
     
     public static String formatTime(double timeInSeconds) {

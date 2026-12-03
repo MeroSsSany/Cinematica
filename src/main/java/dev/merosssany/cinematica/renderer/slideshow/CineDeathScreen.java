@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 
+import static dev.merosssany.cinematica.core.registry.misc.CinematicaUtils.toHex;
 import static org.lwjgl.glfw.GLFW.*;
 
 public class CineDeathScreen extends SlideshowScreen {
@@ -51,12 +52,12 @@ public class CineDeathScreen extends SlideshowScreen {
         super(CinematicaProjectLoader.get(context.settings().name(), SlideshowLoader.class));
         this.context = context;
         
-        setFadeState(FadeState.FADE_FROM_BLACK);
+        setFadeState(FadeState.AFTER);
         lastFrame = glfwGetTime();
     }
     
     @Override
-    public void render(GuiGraphics graphics, int mx, int my, float pTick) {
+    public void render(@NotNull GuiGraphics graphics, int mx, int my, float pTick) {
         double current = glfwGetTime();
         delta = current - lastFrame;
         timePassed += delta;
@@ -124,7 +125,6 @@ public class CineDeathScreen extends SlideshowScreen {
             driftY = 0;
         }
         graphics.pose().pushPose();
-        // FIX: Cast properties to precise explicit float layers for PoseStack translations
         graphics.pose().translate((float) driftX, (float) driftY, 0.0F);
         
         for (int i = 0; i < overflow.lines().size(); i++) {

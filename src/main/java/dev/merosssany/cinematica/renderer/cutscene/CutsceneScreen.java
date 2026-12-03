@@ -7,6 +7,7 @@ import dev.merosssany.cinematica.core.data.loader.CinematicaProjectLoader;
 import dev.merosssany.cinematica.core.data.loader.assets.SlideshowLoader;
 import dev.merosssany.cinematica.renderer.slideshow.SlideshowScreen;
 import net.minecraft.client.gui.GuiGraphics;
+import org.jetbrains.annotations.NotNull;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -24,7 +25,7 @@ public class CutsceneScreen extends SlideshowScreen {
     }
     
     @Override
-    public void render(GuiGraphics graphics, int mx, int my, float pTick) {
+    public void render(@NotNull GuiGraphics graphics, int mx, int my, float pTick) {
         ClientCameraMemory.render = appearIn.contains(getStage());
         super.render(graphics, mx, my, pTick);
     }

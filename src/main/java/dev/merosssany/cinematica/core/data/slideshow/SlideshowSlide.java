@@ -12,6 +12,7 @@ public record SlideshowSlide(
         String assetPath,
         String textColor,
         String backgroundColor,
+        String fadeFunction,
         int typingSpeed,
         double secondsToSwitch,
         int blurRadius,

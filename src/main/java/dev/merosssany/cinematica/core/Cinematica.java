@@ -6,6 +6,8 @@ import dev.merosssany.cinematica.core.data.RGBA;
 import dev.merosssany.cinematica.core.data.handler.*;
 import dev.merosssany.cinematica.core.data.loader.CinematicaProjectLoader;
 import dev.merosssany.cinematica.core.data.loader.assets.*;
+import dev.merosssany.cinematica.core.misc.DefaultFadeFunction;
+import dev.merosssany.cinematica.core.registry.misc.FadeFunctionRegistry;
 import dev.merosssany.cinematica.core.registry.scenes.CinematicaSceneRendererRegistry;
 import dev.merosssany.cinematica.core.security.ObjectKey;
 import net.minecraft.client.Minecraft;
@@ -33,6 +35,7 @@ public final class Cinematica {
     public static boolean debug;
     private static ObjectKey key;
     private static CinematicaSceneRendererRegistry sceneRegistry;
+    private static FadeFunctionRegistry fadeFunctionRegistry;
     
     public static void init(ObjectKey key) {
         if (Cinematica.key != null) return;
@@ -44,6 +47,7 @@ public final class Cinematica {
         CutsceneLoader cutscene = new CutsceneLoader(key);
         VideoSceneLoader videoScene = new VideoSceneLoader(key);
         sceneRegistry = new CinematicaSceneRendererRegistry(key);
+        fadeFunctionRegistry = new FadeFunctionRegistry(key);
         
         CinematicaProjectLoader.register("slideshows", slideshow);
         CinematicaProjectLoader.register("death_screens", deathScreen);
@@ -51,6 +55,8 @@ public final class Cinematica {
         CinematicaProjectLoader.register("dialogs", dialog);
         CinematicaProjectLoader.register("cutscene", cutscene);
         CinematicaProjectLoader.register("video_scene", videoScene);
+        
+        DefaultFadeFunction.register(fadeFunctionRegistry);
     }
     
     public static InputStream getRawAudioStream(String soundId) throws Exception {
@@ -109,6 +115,10 @@ public final class Cinematica {
     
     public static CinematicaSceneRendererRegistry getSceneRegistry() {
         return sceneRegistry;
+    }
+    
+    public static FadeFunctionRegistry getFadeFunctionRegistry() {
+        return fadeFunctionRegistry;
     }
     
     public static Logger getLogger() {

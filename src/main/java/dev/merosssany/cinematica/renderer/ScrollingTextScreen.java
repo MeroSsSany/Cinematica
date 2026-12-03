@@ -166,7 +166,7 @@ public class ScrollingTextScreen extends Screen {
         int totalScrollHeight = renderH + 20 + (lines.length * lineHeight);
         if (!scrollFinished && (scrollFactor + totalScrollHeight < -50)) {
             scrollFinished = true; // Only trigger this ONCE
-            fadeState = FadeState.FADE_TO_BLACK;
+            fadeState = FadeState.BEFORE;
             fadeProgress = 0;
         }
         
@@ -174,7 +174,7 @@ public class ScrollingTextScreen extends Screen {
             // 1. Calculate the alpha for the text based on the current fade
             // If we are FADING_FROM_BLACK, the text should be getting brighter
             float textAlpha = 1.0f;
-            if (fadeState == FadeState.FADE_FROM_BLACK) {
+            if (fadeState == FadeState.AFTER) {
                 textAlpha = fadeProgress; // 0.0 at start of fade, 1.0 at end
             }
             
@@ -200,7 +200,7 @@ public class ScrollingTextScreen extends Screen {
             
             if (fadeProgress > 1.0f) fadeProgress = 1.0f;
             
-            float visualAlpha = (fadeState == FadeState.FADE_FROM_BLACK)? 1.0f - fadeProgress : fadeProgress;
+            float visualAlpha = (fadeState == FadeState.AFTER)? 1.0f - fadeProgress : fadeProgress;
             int alphaBits = (int) (visualAlpha * 255.0f);
             int color = (alphaBits << 24) & 0xFF000000; // Black with dynamic alpha
             
@@ -211,8 +211,8 @@ public class ScrollingTextScreen extends Screen {
             
             // Transition Logic
             if (fadeProgress >= 1.0f) {
-                if (fadeState == FadeState.FADE_TO_BLACK) {
-                    fadeState = FadeState.FADE_FROM_BLACK;
+                if (fadeState == FadeState.BEFORE) {
+                    fadeState = FadeState.AFTER;
                     renderFinal = true;
                     fadeProgress = 0;
                     

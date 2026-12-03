@@ -11,6 +11,8 @@ import dev.merosssany.cinematica.core.data.ClientCameraMemory;
 import dev.merosssany.cinematica.core.data.rendering.TextureInfo;
 import dev.merosssany.cinematica.core.data.slideshow.SlideshowSettings;
 import dev.merosssany.cinematica.core.data.slideshow.SlideshowSlide;
+import dev.merosssany.cinematica.core.misc.DefaultFadeFunction;
+import dev.merosssany.cinematica.core.misc.FadeFunction;
 import dev.merosssany.cinematica.core.video.VideoReader;
 import dev.merosssany.cinematica.renderer.FadeState;
 import dev.merosssany.cinematica.renderer.OverflowData;
@@ -24,6 +26,7 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.FormattedCharSequence;
+import org.jetbrains.annotations.NotNull;
 
 import java.io.*;
 import java.nio.file.Path;
@@ -33,10 +36,13 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.stream.Collectors;
 
 import static dev.merosssany.cinematica.core.Cinematica.*;
+import static dev.merosssany.cinematica.core.registry.misc.CinematicaUtils.toHex;
 import static dev.merosssany.cinematica.renderer.Renderer.*;
 import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 public class SlideshowScreen extends Screen {
+    public static final FadeFunction DEFAULT_FADE = new DefaultFadeFunction.FadeInOut();
+    
     protected final int totalStage;
     protected final SlideshowSettings settings;
     protected final float fadeSpeed;
@@ -74,7 +80,7 @@ public class SlideshowScreen extends Screen {
         this.totalStage = settings.slides().length;
         this.root = root;
         lastTime = glfwGetTime();
-        fadeState = FadeState.FADE_FROM_BLACK;
+        fadeState = FadeState.AFTER;
         thread = new AudioThread(new AudioPlayer(), () -> thread.shutdown());
         if (!settings.musicPath().isEmpty()) {
             try {
@@ -99,7 +105,7 @@ public class SlideshowScreen extends Screen {
     }
     
     @Override
-    public void render(GuiGraphics graphics, int mx, int my, float pTick) {
+    public void render(@NotNull GuiGraphics graphics, int mx, int my, float pTick) {
         stopSounds();
         shouldRender = !ClientCameraMemory.render;
         if (timeOnFirstRender == 0) timeOnFirstRender = glfwGetTime();
@@ -122,7 +128,7 @@ public class SlideshowScreen extends Screen {
         }
         
         if (fadeState == FadeState.NONE && timePassed >= currentStage.secondsToSwitch() && shouldRender) {
-            fadeState = FadeState.FADE_TO_BLACK;
+            fadeState = FadeState.BEFORE;
             fadeProgress = 0;
         }
         
@@ -173,24 +179,7 @@ public class SlideshowScreen extends Screen {
         }
         
         renderVignette(graphics, currentStage);
-        
-        if (fadeState != FadeState.NONE) {
-            fadeProgress += (float) (fadeSpeed * delta);
-            if (fadeProgress > 1.0f) fadeProgress = 1.0f;
-            
-            float visualAlpha = fadeState == FadeState.FADE_FROM_BLACK ? 1.0f - fadeProgress : fadeProgress;
-            int alphaBits = (int) (visualAlpha * 255.0f);
-            int color = (alphaBits << 24) & 0xFF000000;
-            
-            graphics.pose().pushPose();
-            graphics.pose().translate(0, 0, 500);
-            graphics.fill(0, 0, this.width, this.height, color);
-            graphics.pose().popPose();
-            
-            if (fadeProgress >= 1.0f) {
-                advance();
-            }
-        }
+        updateFade(graphics, delta);
         
         if (failed != null && !failed.isEmpty()) {
             renderFailed(graphics, mx, my, failed);
@@ -205,6 +194,23 @@ public class SlideshowScreen extends Screen {
             graphics.pose().translate(0, 0, 501);
             debug(graphics, totalStageDuration, remainingTime, current);
             graphics.pose().popPose();
+        }
+    }
+    
+    private void updateFade(GuiGraphics graphics, double delta) {
+        if (fadeState != FadeState.NONE) {
+            fadeProgress += (float) (fadeSpeed * delta);
+            if (fadeProgress > 1.0f) fadeProgress = 1.0f;
+            
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 500);
+            var registry = Cinematica.getFadeFunctionRegistry();
+            FadeFunction fadeFunction = registry.getOrDefault(settings.slides()[stage].fadeFunction(), DEFAULT_FADE);
+            graphics.pose().popPose();
+            
+            if (fadeFunction.updateFade(graphics, delta, fadeProgress, this.width, this.height, fadeState, stage, settings, font, cache)) {
+                advance();
+            }
         }
     }
     
@@ -232,7 +238,7 @@ public class SlideshowScreen extends Screen {
     }
     
     protected void advance() {
-        if (fadeState == FadeState.FADE_TO_BLACK) {
+        if (fadeState == FadeState.BEFORE) {
             if (stage < totalStage - 1) {
                 stage++;
                 reset();
@@ -249,15 +255,15 @@ public class SlideshowScreen extends Screen {
             textSkipped.set(true);
             setTyping(false);
         }
-        if (getFadeState() != FadeState.FADE_TO_BLACK) {
-            setFadeState(FadeState.FADE_TO_BLACK);
+        if (getFadeState() != FadeState.BEFORE) {
+            setFadeState(FadeState.BEFORE);
             setFadeProgress(0);
         }
     }
     
     protected void reset() {
         timePassed = 0;
-        fadeState = FadeState.FADE_FROM_BLACK;
+        fadeState = FadeState.AFTER;
         fadeProgress = 0;
         textureLoadingAttempted = false;
         
@@ -396,11 +402,7 @@ public class SlideshowScreen extends Screen {
         };
     }
     
-    protected static int toHex(String text) {
-        return (int) Long.parseUnsignedLong(text.replace("#", ""), 16);
-    }
-    
-    private String typewriter(String subtext, int speed) {
+    protected String typewriter(String subtext, int speed) {
         int charsToShow = (int) Math.min(subtext.length(),
                 Math.max(0, (timePassed - (1.0 / fadeSpeed)) * speed));
         return subtext.substring(0, charsToShow);
@@ -411,13 +413,7 @@ public class SlideshowScreen extends Screen {
             int radius = settings.slides()[stage].blurRadius();
             blurImage(radius, image);
             
-            DynamicTexture tex = new DynamicTexture(image);
-            float imgW = image.getWidth();
-            float imgH = image.getHeight();
-            
-            ResourceLocation location = ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, locationName + "_" + stage);
-            Minecraft.getInstance().getTextureManager().register(location, tex);
-            return new TextureInfo(imgW, imgH, tex, location);
+            return registerTexture(locationName + "_" + stage, image);
         }
     }
     
