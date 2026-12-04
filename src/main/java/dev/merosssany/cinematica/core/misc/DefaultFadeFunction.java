@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.util.Optional;
 
 import static dev.merosssany.cinematica.core.Cinematica.getAsset;
+import static dev.merosssany.cinematica.core.registry.misc.CinematicaUtils.toHex;
 import static dev.merosssany.cinematica.renderer.Renderer.*;
 
 public class DefaultFadeFunction {
@@ -77,9 +78,13 @@ public class DefaultFadeFunction {
                         }
                     }
                     
+                    float x = offset;
+                    if (nextIndex % 2 == 0) {
+                        x = -width + (width * p);
+                    }
+                    
                     graphics.pose().pushPose();
-                    graphics.pose().translate(offset, 0, 0);
-                    graphics.pose().scale(baseScale * zoomStart, baseScale * zoomStart, 1);
+                    graphics.pose().translate(x, 0, 500);
                     
                     if (settings.largerTextBackground()) {
                         float scale = 1.5f;
@@ -87,10 +92,14 @@ public class DefaultFadeFunction {
                         int titleHeight = (int) (font.lineHeight * scale);
                         int gradientTopHeight = titleHeight + (titleHeight / 2);
                         int gradientTotalHeight = textHeight + gradientTopHeight;
-                        int pYText = imgH - textHeight - 8;
+                        int pYText = height - textHeight - 8;
+                        int pYTitle = gradientTopHeight + titleHeight;
+                        int titleColor = next.titleColor() != null && !next.titleColor().isEmpty()? toHex(next.titleColor()) : 0xFFFFFFFF;
+                        String title = next.title();
                         
-                        graphics.fillGradient(0, imgH - gradientTotalHeight - 8, imgW, pYText, 0x00000000, 0xFF000000);
-                        graphics.fill(0, pYText, imgW, imgH, 0xFF000000);
+                        drawScaledString(font, graphics, title, width / 2, pYTitle, scale, titleColor, true);
+                        graphics.fillGradient(0, height - gradientTotalHeight - 8, width, pYText, 0x00000000, 0xFF000000);
+                        graphics.fill(0, pYText, width, height, 0xFF000000);
                     }
                     graphics.pose().popPose();
                     
@@ -98,7 +107,7 @@ public class DefaultFadeFunction {
                     float pivotY = height * next.anchor().y;
                     
                     graphics.pose().pushPose();
-                    graphics.pose().translate(offset + pivotX + panX, pivotY + panY, 500);
+                    graphics.pose().translate(x + pivotX + panX, pivotY + panY, 500);
                     graphics.pose().scale(finalScale, finalScale, 1.0f);
                     graphics.pose().translate(-imgW * next.anchor().x, -imgH * next.anchor().y, 0);
                     
@@ -138,7 +147,6 @@ public class DefaultFadeFunction {
     public static class FadeInOut implements FadeFunction {
         @Override
         public boolean updateFade(GuiGraphics graphics, double delta, float progress, int width, int height, FadeState state, int currentStage, SlideshowSettings settings, Font font, OverflowData data) {
-            progress += (float) delta;
             float visualAlpha = state == FadeState.AFTER? 1.0f - progress : progress;
             int alphaBits = (int) (visualAlpha * 255.0f);
             int color = (alphaBits << 24) & 0xFF000000;

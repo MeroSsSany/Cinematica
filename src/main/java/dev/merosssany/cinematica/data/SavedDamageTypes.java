@@ -1,6 +1,5 @@
 package dev.merosssany.cinematica.data;
 
-import dev.merosssany.cinematica.core.Cinematica;
 import dev.merosssany.cinematica.core.data.worldsave.CinematicaSavedData;
 import dev.merosssany.cinematica.core.data.worldsave.CinematicaWorldSave;
 import dev.merosssany.cinematica.core.data.worldsave.DeathScreenPlaySource;
@@ -29,7 +28,8 @@ public class SavedDamageTypes {
         ));
         entitySaves = data.getSaves().entitySource().stream().collect(Collectors.toMap(
                 DeathScreenPlaySource::sourceId,
-                DeathScreenPlaySource::deathScreenId
+                DeathScreenPlaySource::deathScreenId,
+                (a, b) -> b
         ));
         saved = true;
     }

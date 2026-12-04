@@ -16,6 +16,8 @@ public record SlideshowSettings(
         SlideshowSlide[] slides,
         boolean skippable,
         boolean alternateTextPosition,
+        boolean waitForVideos,
+        boolean closable,
         boolean largerTextBackground,
         boolean stopAudio,
         float fadeSpeed,

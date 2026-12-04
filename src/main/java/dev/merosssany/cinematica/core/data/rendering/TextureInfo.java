@@ -22,6 +22,10 @@ public final class TextureInfo {
         this.location = location;
     }
     
+    public TextureInfo(ResourceLocation location, DynamicTexture texture) {
+        this(texture.getPixels().getWidth(), texture.getPixels().getHeight(), texture, location);
+    }
+    
     public static TextureInfo fromResourceLocation(ResourceLocation location) {
         AbstractTexture texture = Minecraft.getInstance().getTextureManager().getTexture(location);
         int width, height;

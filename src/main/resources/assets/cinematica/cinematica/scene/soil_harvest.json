@@ -6,7 +6,6 @@
   "fadeSpeed": 0.5,
   "offset": [0, 0],
   "musicPath": "minecraft:music_disc.creator",
-
   "slides": [
     {
       "title": "DEFEAT",
@@ -20,7 +19,7 @@
       "titleColor": "#AA0000",
       "textColor": "#FFFFFF",
       "backgroundColor": "#000000",
-      "secondsToSwitch": 10.25,
+      "secondsToSwitch": 13.25,
       "blurRadius": 0,
       "tint": [0, 0, 0, 100]
     },
@@ -30,7 +29,7 @@
       "isImage": true,
       "assetPath": "cinematica:cinematica/resource/2.png",
       "anchor": [0.5, 0.5],
-      "typingSpeed": 11,
+      "typingSpeed": 12,
       "secondsToSwitch": 11.5,
       "tint": [0, 0, 0, 100],
       "commands": [
@@ -87,14 +86,14 @@
       "isImage": true,
       "assetPath": "cinematica:cinematica/resource/6.png",
       "anchor": [0.5, 0.5],
-      "typingSpeed": 25,
+      "typingSpeed": 15,
       "kenBurns": { "useKenBurns": true, "panCameraVertically": false, "panCameraHorizontally": false },
       "vignette": { "enable": true, "color": [0, 0, 0, 255] },
       "titleColor": "#FFFFFF",
       "textColor": "#FFFFFF",
       "backgroundColor": "#000000",
       "tint": [0, 0, 0, 100],
-      "secondsToSwitch": 7
+      "secondsToSwitch": 6
     },
     {
       "title": "EXPOSURE",
@@ -109,7 +108,7 @@
       "textColor": "#FFFFFF",
       "backgroundColor": "#000000",
       "tint": [0, 0, 0, 100],
-      "secondsToSwitch": 7
+      "secondsToSwitch": 7.5
     },
     {
       "title": "FAILURE",

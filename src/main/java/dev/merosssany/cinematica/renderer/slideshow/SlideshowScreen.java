@@ -3,6 +3,7 @@ package dev.merosssany.cinematica.renderer.slideshow;
 import com.mojang.blaze3d.platform.NativeImage;
 import dev.merosssany.cinematica.core.Cinematica;
 import dev.merosssany.cinematica.core.FileManager;
+import dev.merosssany.cinematica.core.MathUtils;
 import dev.merosssany.cinematica.core.audio.AudioPlayer;
 import dev.merosssany.cinematica.core.audio.AudioThread;
 import dev.merosssany.cinematica.core.data.CinematicaCommandContext;
@@ -14,9 +15,10 @@ import dev.merosssany.cinematica.core.data.slideshow.SlideshowSlide;
 import dev.merosssany.cinematica.core.misc.DefaultFadeFunction;
 import dev.merosssany.cinematica.core.misc.FadeFunction;
 import dev.merosssany.cinematica.core.video.VideoReader;
+import dev.merosssany.cinematica.data.preloading.Preloader;
+import dev.merosssany.cinematica.event.ClientEvents;
 import dev.merosssany.cinematica.renderer.FadeState;
 import dev.merosssany.cinematica.renderer.OverflowData;
-import dev.merosssany.cinematica.renderer.Renderer;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -38,6 +40,7 @@ import java.util.stream.Collectors;
 import static dev.merosssany.cinematica.core.Cinematica.*;
 import static dev.merosssany.cinematica.core.registry.misc.CinematicaUtils.toHex;
 import static dev.merosssany.cinematica.renderer.Renderer.*;
+import static org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE;
 import static org.lwjgl.glfw.GLFW.glfwGetTime;
 
 public class SlideshowScreen extends Screen {
@@ -67,7 +70,10 @@ public class SlideshowScreen extends Screen {
     private boolean textureLoadingAttempted = false; // Prevents spamming file I/O on failure
     private double timeUpdateFPS = 0;
     private int fps;
-    private VideoReader videoReader;
+    private final List<VideoReader> videoReaders;
+    private int videoIndex = 0;
+    private boolean videoLoadingFinished;
+    private boolean firstRender;
     
     public SlideshowScreen(SlideshowSettings settings) {
         this(settings, FileManager.getCinematicaFolder());
@@ -85,12 +91,22 @@ public class SlideshowScreen extends Screen {
         if (!settings.musicPath().isEmpty()) {
             try {
                 thread.startStream(getAsset(settings.musicPath(), root));
+                thread.pause();
             } catch (IOException e) {
-                Cinematica.getLogger().error("Failed to load music", e);
+                getLogger().error("Failed to load music", e);
             }
         }
         fadeSpeed = settings.fadeSpeed();
         timeOnConstructor = glfwGetTime();
+        
+        List<VideoReader> videoReaderList;
+        try {
+            videoReaderList = Preloader.preloadVideos(settings);
+        } catch (IOException e) {
+            getLogger().error("Failed to load videos", e);
+            videoReaderList = List.of();
+        }
+        videoReaders = videoReaderList;
     }
     
     @Override
@@ -111,9 +127,36 @@ public class SlideshowScreen extends Screen {
         shouldRender = !ClientCameraMemory.render;
         if (timeOnFirstRender == 0) timeOnFirstRender = current;
         if (shouldRender) graphics.fill(0, 0, this.width, this.height, 0xFF000000);
+        if (!firstRender) firstRender = true;
         
+        int finished = Preloader.getNumberFinished(videoReaders);
         double delta = current - lastTime;
         lastTime = current;
+        
+        if (finished < videoReaders.size()) {
+            int textWidth = font.width("000");
+            float scale = 1.5f;
+            String loading = switch (MathUtils.getStep((ClientEvents.getTicks() + pTick) / 20, 3, 0.5)) {
+                case 0 -> "Ooo";
+                case 1, 3 -> "oOo";
+                case 2 -> "ooO";
+                default -> "ooo";
+            };
+            int y = height - (9 + (font.lineHeight * 2));
+            int progress = (int) ((float) (finished+1) / videoReaders.size() + 1);
+            
+            drawScaledString(font, graphics, "Loading...", (int) ((textWidth * scale) + 5), y, scale, 0xFFFFFF, false);
+            drawScaledString(font, graphics, loading, 2, y, scale, 0xFFFFFF, false);
+            graphics.drawString(font, "Loading slides ("+finished+"/"+videoReaders.size()+")", 0, height - (font.lineHeight + 4), 0xFFFFFF);
+            if (progress != 0) graphics.fill(0, height - 2, width / progress, height, 0xFFFFFF);
+            return;
+        } else {
+            if (!videoLoadingFinished) {
+                videoLoadingFinished = true;
+                thread.unpause();
+            }
+        }
+        
         timePassed += delta;
         timeUpdateFPS += delta;
         
@@ -131,41 +174,39 @@ public class SlideshowScreen extends Screen {
             fadeProgress = 0;
         }
         
-        String locationName = "cinematica_slideshow_" + Cinematica.formalize(settings.name());
+        String locationName = "cinematica_slideshow_" + formalize(settings.name());
         
         if (currentStage.assetPath().endsWith(".mp4")) {
-            if (videoReader == null && !textureLoadingAttempted) {
-                try {
-                    videoReader = VideoReader.create(getAsset(currentStage.assetPath(), root), false);
-                    videoReader.start();
-                } catch (IOException e) {
-                    textureLoadingAttempted = true;
-                    failed = e.getMessage();
-                    Cinematica.getLogger().error(failed, e);
-                }
-            } else if (videoReader != null) {
-                DynamicTexture tex = videoReader.update();
-                if (tex != null && tex.getPixels() != null) {
-                    ResourceLocation vidLoc = ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, locationName + "_video");
-                    if (currentTexture == null || currentTexture.texture() != tex) {
-                        if (currentTexture != null && currentTexture.texture() != null) {
-                            Minecraft.getInstance().getTextureManager().release(currentTexture.location());
+            if (videoIndex < videoReaders.size()) {
+                VideoReader reader = videoReaders.get(videoIndex);
+                if (reader != null) {
+                    DynamicTexture tex = reader.update();
+                    if (tex != null && tex.getPixels() != null) {
+                        ResourceLocation vidLoc = ResourceLocation.fromNamespaceAndPath(Cinematica.MODID, locationName + "_video");
+                        if (currentTexture == null || currentTexture.texture() != tex) {
+                            if (currentTexture != null && currentTexture.texture() != null) {
+                                Minecraft.getInstance().getTextureManager().release(currentTexture.location());
+                            }
+                            Minecraft.getInstance().getTextureManager().register(vidLoc, tex);
+                            currentTexture = new TextureInfo(tex.getPixels().getWidth(), tex.getPixels().getHeight(), tex, vidLoc);
                         }
-                        Minecraft.getInstance().getTextureManager().register(vidLoc, tex);
-                        currentTexture = new TextureInfo(tex.getPixels().getWidth(), tex.getPixels().getHeight(), tex, vidLoc);
                     }
+                    
+                } else {
+                    failed = "Video could not be loaded!";
                 }
             }
+            
         } else if (currentTexture == null && failed.isEmpty() && !textureLoadingAttempted) {
             textureLoadingAttempted = true;
             try (InputStream stream = getAsset(currentStage.assetPath(), root)) {
                 currentTexture = loadTexture(stream, locationName, stage);
             } catch (FileNotFoundException e) {
                 failed = "File " + currentStage.assetPath() + " is not found.\nIt maybe a failed extraction.";
-                Cinematica.getLogger().error(failed, e);
+                getLogger().error(failed, e);
             } catch (IOException e) {
                 failed = e.getMessage();
-                Cinematica.getLogger().error(failed, e);
+                getLogger().error(failed, e);
             }
         }
         
@@ -180,7 +221,7 @@ public class SlideshowScreen extends Screen {
         renderVignette(graphics, currentStage);
         
         FadeFunction function = getFadeFunction();
-        if (timeOnFirstRender == current) {
+        if (false) { // wip
             fadeState = function.startingPoint();
         }
         updateFade(graphics, delta, function);
@@ -189,7 +230,7 @@ public class SlideshowScreen extends Screen {
             renderFailed(graphics, mx, my, failed);
         }
         
-        if (Cinematica.debug) {
+        if (debug) {
             double fadeDuration = 1.0 / settings.fadeSpeed();
             double totalStageDuration = currentStage.secondsToSwitch() + fadeDuration;
             double remainingTime = totalStageDuration - timePassed;
@@ -218,7 +259,7 @@ public class SlideshowScreen extends Screen {
     }
     
     private FadeFunction getFadeFunction() {
-        var registry = Cinematica.getFadeFunctionRegistry();
+        var registry = getFadeFunctionRegistry();
         return registry.getOrDefault(settings.slides()[stage].fadeFunction(), DEFAULT_FADE);
     }
     
@@ -295,7 +336,7 @@ public class SlideshowScreen extends Screen {
                 CinematicaCommandContext context = new CinematicaCommandContext(params);
                 CinematicaCommandParser.get().run(parts[0], context);
                 if (context.failure() != null) {
-                    Cinematica.getLogger().warn(context.failure());
+                    getLogger().warn(context.failure());
                 }
             }
         }
@@ -319,7 +360,7 @@ public class SlideshowScreen extends Screen {
     
     protected void renderVignette(GuiGraphics graphics, SlideshowSlide currentStage) {
         if (currentStage.vignette() != null && currentStage.vignette().enable())
-            Renderer.drawVignette(graphics, width, height, currentStage.vignette().color());
+            drawVignette(graphics, width, height, currentStage.vignette().color());
     }
     
     protected void renderText(GuiGraphics graphics, String subtext, String title, SlideshowSlide currentStage) {
@@ -343,7 +384,7 @@ public class SlideshowScreen extends Screen {
         int backgroundColor = currentStage.backgroundColor() != null && !currentStage.backgroundColor().isEmpty()? toHex(currentStage.backgroundColor()) : 0xFF000000;
         
         if (settings.largerTextBackground()) {
-            if (cache == null) cache = Renderer.layoutText(font, List.of(subtext.split("\n")), this.width);
+            if (cache == null) cache = layoutText(font, List.of(subtext.split("\n")), this.width);
             
             float scale = 1.5f;
             int textHeight = cache.height() + 2;
@@ -555,6 +596,7 @@ public class SlideshowScreen extends Screen {
     
     @Override
     public boolean keyPressed(int keyCode, int pScanCode, int pModifiers) {
+        if (keyCode == GLFW_KEY_ESCAPE) return super.keyPressed(keyCode, pScanCode, pModifiers);
         if (this.skippable) {
             nextStage();
             return true;

@@ -48,7 +48,8 @@ public class VideoScreen extends Screen {
         this.settings = settings;
         secStarted = (float) getTicks() / 20;
         try {
-            bgTex = registerTexture(LOADING_BG, getAsset(settings.backgroundImage(), FileManager.getCinematicaFolder()));
+            String path = settings.backgroundImage();
+            if (path != null && !path.isEmpty()) bgTex = registerTexture(LOADING_BG, getAsset(path, FileManager.getCinematicaFolder()));
             
             InputStream asset = getAsset(settings.assetPath(), FileManager.getCinematicaFolder());
             reader = VideoReader.create(asset, true);
@@ -75,7 +76,7 @@ public class VideoScreen extends Screen {
         
         float totalTicks = getTicks() + partialTick;
         float seconds = totalTicks / 20;
-        int step = getStep(seconds, 2, 0.25f);
+        int step = getStep(seconds, 3, 0.25f);
         String  dots = ".".repeat(Math.min(3, step));
         
         if (audioStarted == 0 && audioThread.isReady()) audioStarted = seconds;
@@ -150,7 +151,7 @@ public class VideoScreen extends Screen {
             reader.unpause();
             audioThread.unpause();
             playing = true;
-            bgTex.texture().close();
+            if (bgTex != null) bgTex.texture().close();
             Minecraft.getInstance().getTextureManager().release(LOADING_BG);
         }
         
